@@ -17,16 +17,8 @@ export default function ChatClient({ rideId, otherUser, currentUserId, initialMe
   const [messages, setMessages] = useState<Message[]>(initialMessages)
   const [body, setBody] = useState('')
   const [sending, setSending] = useState(false)
-  const [devRole, setDevRole] = useState<string | null>(null)
+  const [error, setError] = useState('')
   const bottomRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    const saved = localStorage.getItem('devRole')
-    if (saved) setDevRole(saved)
-    function handle(e: Event) { setDevRole((e as CustomEvent).detail) }
-    window.addEventListener('devRoleChange', handle)
-    return () => window.removeEventListener('devRoleChange', handle)
-  }, [])
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
@@ -78,14 +70,17 @@ export default function ChatClient({ rideId, otherUser, currentUserId, initialMe
   async function send() {
     if (!body.trim() || sending) return
     setSending(true)
+    setError('')
     const supabase = createClient()
-    await supabase.from('messages').insert({
+    const { error: sendError } = await supabase.from('messages').insert({
       ride_id: rideId,
       sender_id: currentUserId,
       receiver_id: otherUser.id,
       body: body.trim(),
     })
-    setBody('')
+    // Keep the text if it didn't go through, so nobody has to type it twice
+    if (sendError) setError('Message not sent. Check your connection and try again.')
+    else setBody('')
     setSending(false)
   }
 
@@ -95,11 +90,6 @@ export default function ChatClient({ rideId, otherUser, currentUserId, initialMe
       <div className="px-4 pt-6 pb-3.5 border-b border-neutral-100 bg-white">
         <p className="text-[10px] text-neutral-400 font-bold uppercase tracking-wider mb-1">{rideLabel}</p>
         <h1 className="font-bold text-neutral-900 text-[15px]">{otherUser.name ?? 'Anonymous'}</h1>
-        {devRole && devRole !== 'admin' && (
-          <p className="text-[9px] text-neutral-400 mt-1 font-semibold">
-            {devRole === 'customer' ? '🔄 Viewing as Customer — messages flipped' : '🚗 Viewing as Driver'} · dev only
-          </p>
-        )}
       </div>
 
       {/* Messages */}
@@ -111,12 +101,14 @@ export default function ChatClient({ rideId, otherUser, currentUserId, initialMe
           </div>
         )}
         {messages.map((msg) => {
-          const sentByMe = msg.sender_id === currentUserId
-          const isMe = devRole === 'customer' ? !sentByMe : sentByMe
-          return <ChatBubble key={msg.id} message={msg} isMe={isMe} />
+          return <ChatBubble key={msg.id} message={msg} isMe={msg.sender_id === currentUserId} />
         })}
         <div ref={bottomRef} />
       </div>
+
+      {error && (
+        <p role="alert" className="px-4 py-2 text-xs font-semibold text-red-600 bg-red-50">{error}</p>
+      )}
 
       {/* Input */}
       <div className="px-4 py-3 border-t border-neutral-100 bg-white flex gap-2 pb-6">
@@ -126,10 +118,12 @@ export default function ChatClient({ rideId, otherUser, currentUserId, initialMe
           onChange={(e) => setBody(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send() } }}
           placeholder="Message…"
+          aria-label="Message"
           className="flex-1 border border-neutral-200 rounded-full px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent bg-white"
         />
         <button
           onClick={send}
+          aria-label="Send message"
           disabled={!body.trim() || sending}
           className="w-10 h-10 rounded-full bg-brand text-white flex items-center justify-center disabled:opacity-30 hover:bg-brand-dark transition-colors cursor-pointer shrink-0"
         >

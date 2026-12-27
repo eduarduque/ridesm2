@@ -2,20 +2,18 @@
 
 Community carpool board for Texas State University students. Find or offer rides on the San Marcos ↔ Austin corridor — and beyond.
 
-**Live app:** _(add your Vercel URL here)_
+**[Live app](https://ridesm2.vercel.app)** (anyone can browse; sign in to post or request a seat)
 
 ---
 
 ## Features
 
-- **Real-time feed** — ride posts update instantly via Supabase Realtime
-- **Filter chips** — filter by popular route, ride type (offer/request), or date
-- **Phone OTP auth** — no passwords, just your number
-- **Post a ride** — offer seats or request a ride, with a "Right now" option that expires in 45 min
-- **Match requests** — request a seat → driver accepts/declines from My Rides
-- **In-app messaging** — chat unlocks only after a match is accepted (no phone numbers revealed)
-- **Unread badge** — live message count on the Messages tab
-- **PWA** — installable from the browser on iOS and Android
+- **Live feed**: ride posts appear and update without a refresh (Supabase Realtime)
+- **Offers, requests and "right now" posts**, with filters for route, day, luggage and daily commutes
+- **Seat requests**: ask for seats, and the driver accepts or declines. The app keeps the seat count and won't overbook
+- **In-app chat** opens when you request a seat; signed-in riders can also text or call the poster
+- **Email sign-in** with a magic link, no password
+- **Installable** on iOS and Android (PWA), with an offline page
 
 ---
 
@@ -23,10 +21,20 @@ Community carpool board for Texas State University students. Find or offer rides
 
 | Layer | Tech |
 |---|---|
-| Framework | Next.js 16 (App Router, TypeScript) |
+| Framework | Next.js 16 (App Router), React 19, TypeScript |
 | Styling | Tailwind CSS v4 |
-| Backend | Supabase (Postgres + Auth + Realtime) |
+| Backend | Supabase (Postgres, Auth, Realtime) |
+| Tests | Vitest, PGlite |
 | Hosting | Vercel |
+
+---
+
+## Engineering notes
+
+- **The database enforces the rules.** The browser talks to Postgres directly, so hiding a button protects nothing. Row-level policies and column grants in [`supabase/`](supabase) decide who can read a phone number, accept a request, or message someone.
+- **Those rules are tested.** [`tests/access.test.ts`](tests/access.test.ts) loads the real SQL into an in-process Postgres and acts as a visitor, a rider, the driver and a stranger. For example, a rider can't accept their own request, and a message can be marked as read but not rewritten.
+- **"Today" means today in Texas.** Servers run on UTC, where the date changes at 6 or 7 PM Texas time. That bug put evening rides on the wrong day, so dates now use the America/Chicago zone, with tests for clock changes and New Year.
+- **The service worker never stores pages.** They can contain messages and phone numbers, so only public build files are cached.
 
 ---
 
@@ -35,17 +43,17 @@ Community carpool board for Texas State University students. Find or offer rides
 ### 1. Clone and install
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/ridesm.git
-cd ridesm
+git clone https://github.com/eduarduque/ridesm2.git
+cd ridesm2
 npm install
 ```
 
 ### 2. Create a Supabase project
 
 1. Go to [supabase.com](https://supabase.com) → **New project**
-2. Open **SQL Editor** → paste the entire contents of [`supabase/schema.sql`](supabase/schema.sql) → **Run**
-3. Go to **Authentication → Providers → Phone** → Enable (requires a [Twilio](https://twilio.com) account for SMS)
-4. Copy your **Project URL** and **anon key** from **Project Settings → API**
+2. Open **SQL Editor** and run [`supabase/schema.sql`](supabase/schema.sql), then [`supabase/hardening.sql`](supabase/hardening.sql)
+3. In **Authentication → URL Configuration**, add `http://localhost:3000/auth/callback` as a redirect URL
+4. Copy your **Project URL** and **publishable key** from **Project Settings → API**
 
 ### 3. Add environment variables
 
@@ -53,18 +61,16 @@ Create `.env.local` in the project root:
 
 ```env
 NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key-here
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=your-publishable-key
 ```
 
 ### 4. Run locally
 
 ```bash
-npm run dev
+npm run dev        # http://localhost:3000
+npm test           # date, seat and database access tests (no Supabase needed)
+npm run lint && npm run typecheck
 ```
-
-Open [http://localhost:3000](http://localhost:3000).
-
-> **Note:** Phone OTP only works once Twilio is wired up in Supabase. Until then you can manually insert a test user row in the Supabase SQL editor.
 
 ---
 
@@ -72,7 +78,7 @@ Open [http://localhost:3000](http://localhost:3000).
 
 1. Push this repo to GitHub
 2. Go to [vercel.com](https://vercel.com) → **Import** → select the repo
-3. Add the two env vars (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`)
+3. Add the two env vars (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`)
 4. Click **Deploy**
 
 ---
@@ -89,7 +95,7 @@ SELECT cron.schedule('expire-rides', '*/5 * * * *', $$
   UPDATE public.rides SET status = 'expired'
   WHERE status IN ('open', 'filling')
     AND is_now = false
-    AND (depart_date + depart_time_start) <= now();
+    AND (depart_date + depart_time_start) AT TIME ZONE 'America/Chicago' <= now();
 
   UPDATE public.rides SET status = 'expired'
   WHERE status IN ('open', 'filling')
@@ -106,7 +112,7 @@ $$);
 ridesm/
 ├── app/                        # Next.js App Router pages
 │   ├── page.tsx                # / — Feed
-│   ├── login/page.tsx          # /login — Phone OTP
+│   ├── login/page.tsx          # /login — Email magic link
 │   ├── post/page.tsx           # /post — Post a ride
 │   ├── ride/[id]/page.tsx      # /ride/[id] — Ride detail
 │   ├── my-rides/page.tsx       # /my-rides — Your posts + requests
@@ -116,11 +122,14 @@ ridesm/
 ├── components/                 # Shared UI components
 ├── lib/
 │   ├── supabase/               # Browser + server Supabase clients
+│   ├── rides.ts                # Seat rules, public vs member columns
 │   ├── types.ts                # TypeScript interfaces
 │   ├── constants.ts            # Cities, routes, disclaimer text
 │   └── utils.ts                # timeAgo, formatDate, stars
 ├── supabase/
-│   └── schema.sql              # Full DB schema + RLS + realtime setup
+│   ├── schema.sql              # Tables, row-level security, realtime
+│   └── hardening.sql           # Column grants and stricter policies
+├── tests/                      # Vitest + in-process Postgres
 ├── public/
 │   ├── manifest.json           # PWA manifest
 │   └── sw.js                   # Service worker

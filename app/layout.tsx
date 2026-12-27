@@ -4,7 +4,6 @@ import './globals.css'
 import BottomNav from '@/components/BottomNav'
 import DisclaimerModal from '@/components/DisclaimerModal'
 import ServiceWorkerRegistrar from '@/components/ServiceWorkerRegistrar'
-import DevRoleSwitcher from '@/components/DevRoleSwitcher'
 
 const geist = Geist({ subsets: ['latin'], variable: '--font-geist-sans' })
 
@@ -23,7 +22,6 @@ export const viewport: Viewport = {
   themeColor: '#534AB7',
   width: 'device-width',
   initialScale: 1,
-  maximumScale: 1,
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -35,7 +33,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="h-full bg-background text-foreground font-sans antialiased">
         <ServiceWorkerRegistrar />
         <DisclaimerModal />
-        <DevRoleSwitcher />
         <main className="pb-24 min-h-full">{children}</main>
         <BottomNav />
       </body>

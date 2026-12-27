@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation'
 import StatusBadge from '@/components/StatusBadge'
 import { formatDate, stars } from '@/lib/utils'
 import type { RideWithUser } from '@/lib/types'
+import { PUBLIC_POSTER } from '@/lib/rides'
 import RideActionButton from '@/components/RideActionButton'
 import Link from 'next/link'
 
@@ -20,13 +21,13 @@ export default async function RideDetailPage({ params }: Props) {
 
   const { data: ride } = await supabase
     .from('rides')
-    .select('*, users(id, name, rating, phone)')
+    .select(`*, ${PUBLIC_POSTER}`)
     .eq('id', id)
     .single()
 
   if (!ride) notFound()
 
-  const r = ride as RideWithUser
+  const r = ride as unknown as RideWithUser
 
   let hasRequested = false
   if (user) {
@@ -35,7 +36,7 @@ export default async function RideDetailPage({ params }: Props) {
       .select('id')
       .eq('ride_id', id)
       .eq('requester_id', user.id)
-      .single()
+      .maybeSingle()
     hasRequested = !!data
   }
 

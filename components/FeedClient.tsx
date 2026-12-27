@@ -7,6 +7,7 @@ import type { RideWithUser } from '@/lib/types'
 import FilterChips from './FilterChips'
 import RideCard from './RideCard'
 import { todayISO, tomorrowISO } from '@/lib/utils'
+import { MEMBER_POSTER, PUBLIC_POSTER } from '@/lib/rides'
 
 type MainTab = 'now' | 'offering' | 'requesting'
 
@@ -31,10 +32,10 @@ export default function FeedClient({ initialRides, userId }: Props) {
         if (payload.eventType === 'INSERT') {
           const { data } = await supabase
             .from('rides')
-            .select('*, users(id, name, rating, phone)')
+            .select(`*, ${userId ? MEMBER_POSTER : PUBLIC_POSTER}`)
             .eq('id', (payload.new as { id: string }).id)
             .single()
-          if (data) setRides((prev) => [data as RideWithUser, ...prev])
+          if (data) setRides((prev) => [data as unknown as RideWithUser, ...prev])
         } else if (payload.eventType === 'UPDATE') {
           setRides((prev) =>
             prev.map((r) => r.id === (payload.new as { id: string }).id ? { ...r, ...(payload.new as RideWithUser) } : r)
@@ -45,7 +46,7 @@ export default function FeedClient({ initialRides, userId }: Props) {
       })
       .subscribe()
     return () => { supabase.removeChannel(channel) }
-  }, [])
+  }, [userId])
 
   const today = todayISO()
   const tomorrow = tomorrowISO()
@@ -82,7 +83,6 @@ export default function FeedClient({ initialRides, userId }: Props) {
       if (ride.from_city !== from || ride.to_city !== to) return false
     }
 
-    if (timeFilter === 'urgent') return ride.is_now
     if (timeFilter === 'today') return ride.is_now || ride.depart_date === today
     if (timeFilter === 'tomorrow') return ride.depart_date === tomorrow
 
@@ -130,6 +130,7 @@ export default function FeedClient({ initialRides, userId }: Props) {
             <button
               key={tab.key}
               onClick={() => setMainTab(tab.key)}
+              aria-pressed={mainTab === tab.key}
               className={`flex-1 py-2.5 text-xs font-bold border-b-2 transition-colors cursor-pointer ${
                 mainTab === tab.key
                   ? 'border-brand text-brand'
@@ -150,8 +151,6 @@ export default function FeedClient({ initialRides, userId }: Props) {
         <FilterChips
           routeFilter={routeFilter}
           onRouteChange={setRouteFilter}
-          typeFilter="all"
-          onTypeChange={() => {}}
           timeFilter={timeFilter}
           onTimeChange={setTimeFilter}
           luggageFilter={luggageFilter}

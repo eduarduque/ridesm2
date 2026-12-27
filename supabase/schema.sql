@@ -1,5 +1,6 @@
 -- RideSM Database Schema
--- Paste this entire file into Supabase > SQL Editor > Run
+-- For a new project: paste this entire file into Supabase > SQL Editor > Run,
+-- then run hardening.sql the same way.
 
 -- ============================================================
 -- TABLES
@@ -37,6 +38,7 @@ CREATE TABLE IF NOT EXISTS public.match_requests (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   ride_id UUID REFERENCES public.rides(id) ON DELETE CASCADE NOT NULL,
   requester_id UUID REFERENCES public.users(id) ON DELETE CASCADE NOT NULL,
+  seats_requested INTEGER NOT NULL DEFAULT 1,
   status TEXT DEFAULT 'pending' CHECK (status IN ('pending', 'accepted', 'declined')),
   created_at TIMESTAMPTZ DEFAULT now(),
   UNIQUE(ride_id, requester_id)
@@ -153,7 +155,7 @@ CREATE POLICY "feedback_select_admin" ON public.feedback FOR SELECT
 UPDATE public.rides SET status = 'expired'
 WHERE status IN ('open', 'filling')
   AND is_now = false
-  AND (depart_date + depart_time_start) <= now();
+  AND (depart_date + depart_time_start) AT TIME ZONE 'America/Chicago' <= now();
 
 -- Expire "right now" posts after 45 min
 UPDATE public.rides SET status = 'expired'

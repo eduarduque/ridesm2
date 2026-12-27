@@ -33,7 +33,6 @@ export default async function MyRidesPage() {
     <MyRidesClient
       rides={(ridesResult.data ?? []) as RideWithUser[]}
       requests={requests as MatchRequestWithDetails[]}
-      userId={user.id}
     />
   )
 }

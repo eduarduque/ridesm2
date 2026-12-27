@@ -135,8 +135,9 @@ export default function PostPage() {
         {/* From / To */}
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="block text-xs font-bold text-neutral-500 uppercase tracking-wider mb-2">From</label>
+            <label htmlFor="fromCity" className="block text-xs font-bold text-neutral-500 uppercase tracking-wider mb-2">From</label>
             <select
+              id="fromCity"
               value={fromCity}
               onChange={(e) => { setFromCity(e.target.value); setFromCityCustom('') }}
               className="w-full border border-neutral-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand bg-white"
@@ -156,8 +157,9 @@ export default function PostPage() {
             )}
           </div>
           <div>
-            <label className="block text-xs font-bold text-neutral-500 uppercase tracking-wider mb-2">To</label>
+            <label htmlFor="toCity" className="block text-xs font-bold text-neutral-500 uppercase tracking-wider mb-2">To</label>
             <select
+              id="toCity"
               value={toCity}
               onChange={(e) => { setToCity(e.target.value); setToCityCustom('') }}
               className="w-full border border-neutral-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand bg-white"
