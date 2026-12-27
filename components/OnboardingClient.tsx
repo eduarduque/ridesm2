@@ -54,10 +54,11 @@ export default function OnboardingClient({ userId }: Props) {
 
         <div className="space-y-4">
           <div>
-            <label className="block text-sm font-semibold text-neutral-800 mb-2">
+            <label htmlFor="name" className="block text-sm font-semibold text-neutral-800 mb-2">
               Your name
             </label>
             <input
+              id="name"
               type="text"
               placeholder="Alex Garcia"
               value={name}
@@ -69,10 +70,11 @@ export default function OnboardingClient({ userId }: Props) {
           </div>
 
           <div>
-            <label className="block text-sm font-semibold text-neutral-800 mb-2">
+            <label htmlFor="phone" className="block text-sm font-semibold text-neutral-800 mb-2">
               Phone number
             </label>
             <input
+              id="phone"
               type="tel"
               placeholder="+1 512 555 1234"
               value={phone}
@@ -81,7 +83,7 @@ export default function OnboardingClient({ userId }: Props) {
               autoComplete="tel"
             />
             <p className="text-xs text-neutral-400 mt-1 font-medium">
-              Shared with matched riders so they can reach you. Include country code (e.g. +1).
+              Signed-in riders can see it on your posts so they can text or call you. Include country code (e.g. +1).
             </p>
           </div>
 

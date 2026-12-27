@@ -89,10 +89,11 @@ export default function LoginPage() {
           </div>
         ) : (
           <div>
-            <label className="block text-sm font-semibold text-neutral-800 mb-2">
+            <label htmlFor="email" className="block text-sm font-semibold text-neutral-800 mb-2">
               Email address
             </label>
             <input
+              id="email"
               type="email"
               placeholder="your@email.com"
               value={email}
@@ -115,7 +116,7 @@ export default function LoginPage() {
               {loading ? 'Sending…' : cooldown > 0 ? `Wait ${cooldownLabel}` : 'Send magic link'}
             </button>
             <p className="text-center text-xs text-neutral-400 mt-4 font-medium">
-              We'll email you a link — no password needed.
+              We&apos;ll email you a link — no password needed.
             </p>
           </div>
         )}

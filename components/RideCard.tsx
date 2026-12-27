@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import type { RideWithUser } from '@/lib/types'
 import { formatTime, formatDayLabel } from '@/lib/utils'
 
@@ -29,9 +30,9 @@ export default function RideCard({ ride, userId }: Props) {
     <div className={`bg-white border border-neutral-200/70 border-l-4 ${accentColor} rounded-xl px-3.5 py-3 space-y-2`}>
       {/* Route */}
       <div className="flex items-baseline justify-between gap-3">
-        <p className="text-base font-bold text-neutral-900 leading-tight">
+        <Link href={`/ride/${ride.id}`} className="text-base font-bold text-neutral-900 leading-tight hover:underline">
           {ride.from_city} → {ride.to_city}
-        </p>
+        </Link>
         <p className={`text-base font-bold shrink-0 leading-tight ${ride.is_now ? 'text-red-500' : isOffer ? 'text-brand' : 'text-accent'}`}>
           {timeStr}
         </p>
@@ -49,24 +50,32 @@ export default function RideCard({ ride, userId }: Props) {
 
       {/* Actions */}
       {isOwn ? (
-        <p className="text-xs text-neutral-400">Your post</p>
-      ) : phone ? (
+        <p className="text-xs text-neutral-500">Your post</p>
+      ) : (
         <div className="flex gap-2 pt-0.5">
-          <a
-            href={`sms:${phone}`}
+          <Link
+            href={`/ride/${ride.id}`}
             className={`flex-1 text-center py-2 rounded-lg text-xs font-bold text-white transition-colors ${isOffer ? 'bg-brand hover:bg-brand-dark' : 'bg-accent hover:bg-teal-700'}`}
           >
-            Message
-          </a>
-          <a
-            href={`tel:${phone}`}
-            className="px-4 py-2 rounded-lg border border-neutral-200 text-neutral-600 text-xs font-semibold hover:bg-neutral-50 transition-colors"
-          >
-            Call
-          </a>
+            {isOffer ? 'Request a seat' : 'See request'}
+          </Link>
+          {phone && (
+            <>
+              <a
+                href={`sms:${phone}`}
+                className="px-4 py-2 rounded-lg border border-neutral-200 text-neutral-600 text-xs font-semibold hover:bg-neutral-50 transition-colors"
+              >
+                Text
+              </a>
+              <a
+                href={`tel:${phone}`}
+                className="px-4 py-2 rounded-lg border border-neutral-200 text-neutral-600 text-xs font-semibold hover:bg-neutral-50 transition-colors"
+              >
+                Call
+              </a>
+            </>
+          )}
         </div>
-      ) : (
-        <p className="text-xs text-neutral-300">No contact info</p>
       )}
     </div>
   )

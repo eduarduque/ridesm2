@@ -1,6 +1,8 @@
 import { createClient } from '@/lib/supabase/server'
 import FeedClient from '@/components/FeedClient'
 import type { RideWithUser } from '@/lib/types'
+import { MEMBER_POSTER, PUBLIC_POSTER } from '@/lib/rides'
+import { todayISO } from '@/lib/utils'
 
 export const dynamic = 'force-dynamic'
 
@@ -11,11 +13,11 @@ export default async function FeedPage() {
 
   const now = new Date()
   const cutoffIsNow = new Date(now.getTime() - 45 * 60 * 1000).toISOString()
-  const todayStr = now.toISOString().split('T')[0]
+  const todayStr = todayISO(now)
 
   const { data: rides } = await supabase
     .from('rides')
-    .select('*, users(id, name, rating, phone)')
+    .select(`*, ${user ? MEMBER_POSTER : PUBLIC_POSTER}`)
     .in('status', ['open', 'filling'])
     .or(`is_now.eq.false,created_at.gte.${cutoffIsNow}`)
     .or(`is_now.eq.true,depart_date.is.null,depart_date.gte.${todayStr}`)
@@ -24,7 +26,7 @@ export default async function FeedPage() {
 
   return (
     <FeedClient
-      initialRides={(rides ?? []) as RideWithUser[]}
+      initialRides={(rides ?? []) as unknown as RideWithUser[]}
       userId={user?.id ?? null}
     />
   )

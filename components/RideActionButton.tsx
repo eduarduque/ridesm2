@@ -1,7 +1,6 @@
 'use client'
 
 import { useState } from 'react'
-import { useRouter } from 'next/navigation'
 import type { RideWithUser } from '@/lib/types'
 import Link from 'next/link'
 import SeatRequestSheet from './SeatRequestSheet'
@@ -15,7 +14,6 @@ interface Props {
 export default function RideActionButton({ ride, userId, hasRequested: initialHasRequested }: Props) {
   const [hasRequested, setHasRequested] = useState(initialHasRequested)
   const [showSheet, setShowSheet] = useState(false)
-  const router = useRouter()
 
   const isOwn = ride.user_id === userId
   const canAct = !isOwn && (ride.status === 'open' || ride.status === 'filling')
@@ -84,7 +82,6 @@ export default function RideActionButton({ ride, userId, hasRequested: initialHa
           onSuccess={() => {
             setHasRequested(true)
             setShowSheet(false)
-            router.push(`/messages/${ride.id}/${ride.user_id}`)
           }}
           onClose={() => setShowSheet(false)}
         />

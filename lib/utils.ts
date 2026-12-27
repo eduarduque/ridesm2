@@ -26,9 +26,7 @@ export function formatTime(time: string | null): string {
 
 export function formatDayLabel(date: string): string {
   const today = todayISO()
-  const d = new Date()
-  d.setDate(d.getDate() + 1)
-  const tomorrow = d.toISOString().split('T')[0]
+  const tomorrow = tomorrowISO()
   if (date === today) return 'Today'
   if (date === tomorrow) return 'Tomorrow'
   return new Date(`${date}T12:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
@@ -71,12 +69,24 @@ export function stars(rating: number): string {
   return '★'.repeat(full) + '☆'.repeat(5 - full)
 }
 
-export function todayISO(): string {
-  return new Date().toISOString().split('T')[0]
+// Every ride starts in Texas, so "today" means today in Texas. Using the UTC date
+// (what toISOString gives) rolls over at 6 or 7 PM local time, which posted evening
+// rides on the wrong day and hid the ones already posted.
+const TIME_ZONE = 'America/Chicago'
+
+export function todayISO(now: Date = new Date()): string {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: TIME_ZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(now)
+  const get = (type: string) => parts.find((p) => p.type === type)!.value
+  return `${get('year')}-${get('month')}-${get('day')}`
 }
 
-export function tomorrowISO(): string {
-  const d = new Date()
-  d.setDate(d.getDate() + 1)
+export function tomorrowISO(now: Date = new Date()): string {
+  const d = new Date(`${todayISO(now)}T12:00:00Z`)
+  d.setUTCDate(d.getUTCDate() + 1)
   return d.toISOString().split('T')[0]
 }

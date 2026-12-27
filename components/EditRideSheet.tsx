@@ -116,9 +116,10 @@ export default function EditRideSheet({ ride, onSave, onClose }: Props) {
           {/* From / To */}
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-bold text-neutral-500 uppercase tracking-wider mb-1.5">From</label>
+              <label htmlFor="fromCity" className="block text-xs font-bold text-neutral-500 uppercase tracking-wider mb-1.5">From</label>
               <select
-                value={fromCity}
+                id="fromCity"
+              value={fromCity}
                 onChange={(e) => { setFromCity(e.target.value); setFromCityCustom('') }}
                 className="w-full border border-neutral-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand bg-white"
               >
@@ -136,9 +137,10 @@ export default function EditRideSheet({ ride, onSave, onClose }: Props) {
               )}
             </div>
             <div>
-              <label className="block text-xs font-bold text-neutral-500 uppercase tracking-wider mb-1.5">To</label>
+              <label htmlFor="toCity" className="block text-xs font-bold text-neutral-500 uppercase tracking-wider mb-1.5">To</label>
               <select
-                value={toCity}
+                id="toCity"
+              value={toCity}
                 onChange={(e) => { setToCity(e.target.value); setToCityCustom('') }}
                 className="w-full border border-neutral-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand bg-white"
               >

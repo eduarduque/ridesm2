@@ -30,7 +30,8 @@ export interface Ride {
 }
 
 export interface RideWithUser extends Ride {
-  users: Pick<User, 'id' | 'name' | 'rating' | 'phone'>
+  /** phone is only loaded for signed-in riders */
+  users: Pick<User, 'id' | 'name' | 'rating'> & { phone?: string | null }
 }
 
 export type MatchStatus = 'pending' | 'accepted' | 'declined'

@@ -1,107 +1,93 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 import type { RideWithUser, MatchRequestWithDetails } from '@/lib/types'
 import StatusBadge from './StatusBadge'
 import EditRideSheet from './EditRideSheet'
 import { formatDate, stars, timeAgo } from '@/lib/utils'
+import { acceptRequest, adjustSeats as nextSeats, MAX_SEATS } from '@/lib/rides'
 import { useRouter } from 'next/navigation'
 
 interface Props {
   rides: RideWithUser[]
   requests: MatchRequestWithDetails[]
-  userId: string
 }
 
-export default function MyRidesClient({ rides: initialRides, requests: initialRequests, userId }: Props) {
+const SAVE_ERROR = "That change wasn't saved. Check your connection and try again."
+
+export default function MyRidesClient({ rides: initialRides, requests: initialRequests }: Props) {
   const [tab, setTab] = useState<'posts' | 'requests'>('posts')
   const [rides, setRides] = useState(initialRides)
   const [requests, setRequests] = useState(initialRequests)
   const [loading, setLoading] = useState<string | null>(null)
-  const [devRole, setDevRole] = useState<string | null>(null)
+  const [error, setError] = useState('')
   const [selecting, setSelecting] = useState(false)
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [deleting, setDeleting] = useState(false)
   const [editingRide, setEditingRide] = useState<RideWithUser | null>(null)
   const router = useRouter()
 
-  useEffect(() => {
-    const saved = localStorage.getItem('devRole')
-    if (saved) setDevRole(saved)
-    function handleRoleChange(e: Event) { setDevRole((e as CustomEvent).detail) }
-    window.addEventListener('devRoleChange', handleRoleChange)
-    return () => window.removeEventListener('devRoleChange', handleRoleChange)
-  }, [])
-
-  async function cancelRide(rideId: string) {
+  /** Save a change to one ride. The screen only updates if the database accepted it. */
+  async function updateRide(rideId: string, patch: Partial<Pick<RideWithUser, 'seats' | 'status'>>) {
     setLoading(rideId)
-    const supabase = createClient()
-    await supabase.from('rides').update({ status: 'cancelled' }).eq('id', rideId)
-    setRides((prev) => prev.map((r) => (r.id === rideId ? { ...r, status: 'cancelled' } : r)))
+    setError('')
+    const { error } = await createClient().from('rides').update(patch).eq('id', rideId)
+    if (error) setError(SAVE_ERROR)
+    else setRides((prev) => prev.map((r) => (r.id === rideId ? { ...r, ...patch } : r)))
     setLoading(null)
+    return !error
   }
 
   async function respondRequest(reqId: string, status: 'accepted' | 'declined') {
-    setLoading(reqId)
-    const supabase = createClient()
-    await supabase.from('match_requests').update({ status }).eq('id', reqId)
-    setRequests((prev) => prev.map((r) => (r.id === reqId ? { ...r, status } : r)))
+    const req = requests.find((r) => r.id === reqId)
+    if (!req) return
+    setError('')
 
-    if (status === 'accepted') {
-      const req = requests.find((r) => r.id === reqId)
-      if (req?.ride_id) {
-        const currentRide = rides.find((r) => r.id === req.ride_id) ?? req.rides
-        const newSeats = Math.max(0, currentRide.seats - (req.seats_requested ?? 1))
-        const newStatus = newSeats === 0 ? 'matched' : 'filling'
-        await supabase.from('rides').update({ seats: newSeats, status: newStatus }).eq('id', req.ride_id)
-        setRides((prev) =>
-          prev.map((r) => r.id === req.ride_id ? { ...r, seats: newSeats, status: newStatus } : r)
-        )
-      }
+    const ride = rides.find((r) => r.id === req.ride_id) ?? req.rides
+    const after = status === 'accepted' ? acceptRequest(ride, req.seats_requested ?? 1) : null
+    if (status === 'accepted' && !after) {
+      setError(`Not enough seats left on ${ride.from_city} → ${ride.to_city}. Add a seat first, or decline.`)
+      return
+    }
+
+    setLoading(reqId)
+    const { error } = await createClient().from('match_requests').update({ status }).eq('id', reqId)
+    if (error) {
+      setError(SAVE_ERROR)
+      setLoading(null)
+      return
+    }
+    setRequests((prev) => prev.map((r) => (r.id === reqId ? { ...r, status } : r)))
+    if (after) {
+      await updateRide(req.ride_id, after)
       router.refresh()
     }
     setLoading(null)
   }
 
-  async function adjustSeats(rideId: string, delta: number) {
-    const ride = rides.find((r) => r.id === rideId)
-    if (!ride) return
-    const newSeats = Math.min(8, Math.max(0, ride.seats + delta))
-    const newStatus = newSeats === 0 ? 'matched' : ride.status === 'matched' ? 'filling' : ride.status
-    setLoading(rideId)
-    const supabase = createClient()
-    await supabase.from('rides').update({ seats: newSeats, status: newStatus }).eq('id', rideId)
-    setRides((prev) => prev.map((r) => r.id === rideId ? { ...r, seats: newSeats, status: newStatus } : r))
-    setLoading(null)
-  }
-
-  async function markFull(rideId: string) {
-    setLoading(rideId)
-    const supabase = createClient()
-    await supabase.from('rides').update({ status: 'matched', seats: 0 }).eq('id', rideId)
-    setRides((prev) => prev.map((r) => r.id === rideId ? { ...r, status: 'matched', seats: 0 } : r))
-    setLoading(null)
+  async function deleteRides(ids: string[]) {
+    setError('')
+    const { error } = await createClient().from('rides').delete().in('id', ids)
+    if (error) setError(SAVE_ERROR)
+    else setRides((prev) => prev.filter((r) => !ids.includes(r.id)))
+    return !error
   }
 
   async function deleteRide(rideId: string) {
     setLoading(rideId)
-    const supabase = createClient()
-    await supabase.from('rides').delete().eq('id', rideId)
-    setRides((prev) => prev.filter((r) => r.id !== rideId))
+    await deleteRides([rideId])
     setLoading(null)
   }
 
   async function deleteSelected() {
     if (selected.size === 0) return
     setDeleting(true)
-    const ids = Array.from(selected)
-    const supabase = createClient()
-    await supabase.from('rides').delete().in('id', ids)
-    setRides((prev) => prev.filter((r) => !ids.includes(r.id)))
-    setSelected(new Set())
-    setSelecting(false)
+    if (await deleteRides(Array.from(selected))) {
+      setSelected(new Set())
+      setSelecting(false)
+    }
     setDeleting(false)
   }
 
@@ -115,14 +101,21 @@ export default function MyRidesClient({ rides: initialRides, requests: initialRe
   }
 
   const pendingCount = requests.filter((r) => r.status === 'pending').length
-  const postsLabel = devRole === 'driver' ? 'My Offers' : 'My Posts'
-  const requestsLabel = devRole === 'driver' ? 'Incoming Requests' : 'Requests'
+  const postsLabel = 'My Posts'
+  const requestsLabel = 'Requests'
 
   return (
     <div className="min-h-screen bg-white pb-32 max-w-md mx-auto w-full border-x border-neutral-100">
-      <div className="px-4 pt-6 pb-4">
+      <div className="px-4 pt-6 pb-4 flex items-center justify-between">
         <h1 className="text-xl font-bold text-neutral-900">Activity</h1>
+        <Link href="/messages" className="text-brand text-sm font-semibold hover:underline">
+          Messages →
+        </Link>
       </div>
+
+      {error && (
+        <p role="alert" className="mx-4 mb-3 p-3 bg-red-50 text-red-600 text-xs font-semibold rounded-lg">{error}</p>
+      )}
 
       {/* Tabs */}
       <div className="flex border-b border-neutral-200 px-4">
@@ -250,14 +243,14 @@ export default function MyRidesClient({ rides: initialRides, requests: initialRe
                         {(ride.status === 'open' || ride.status === 'filling') && (
                           <>
                             <button
-                              onClick={() => cancelRide(ride.id)}
+                              onClick={() => updateRide(ride.id, { status: 'cancelled' })}
                               disabled={loading === ride.id}
                               className="text-xs text-red-600 font-semibold disabled:opacity-50 hover:underline cursor-pointer"
                             >
                               {loading === ride.id ? 'Updating…' : 'Cancel'}
                             </button>
                             <button
-                              onClick={() => markFull(ride.id)}
+                              onClick={() => updateRide(ride.id, { status: 'matched', seats: 0 })}
                               disabled={loading === ride.id}
                               className="text-xs text-amber-600 font-semibold disabled:opacity-50 hover:underline cursor-pointer"
                             >
@@ -268,7 +261,8 @@ export default function MyRidesClient({ rides: initialRides, requests: initialRe
                         {(ride.status === 'open' || ride.status === 'filling' || ride.status === 'matched') && (
                           <div className="flex items-center gap-1.5 ml-1">
                             <button
-                              onClick={() => adjustSeats(ride.id, -1)}
+                              aria-label="Remove a seat"
+                              onClick={() => updateRide(ride.id, nextSeats(ride, -1))}
                               disabled={loading === ride.id || ride.seats === 0}
                               className="w-5 h-5 rounded-full border border-neutral-300 text-neutral-500 text-xs font-bold flex items-center justify-center disabled:opacity-30 hover:border-neutral-500 cursor-pointer"
                             >−</button>
@@ -276,8 +270,9 @@ export default function MyRidesClient({ rides: initialRides, requests: initialRe
                               {ride.seats} seat{ride.seats !== 1 ? 's' : ''}
                             </span>
                             <button
-                              onClick={() => adjustSeats(ride.id, 1)}
-                              disabled={loading === ride.id || ride.seats >= 8}
+                              aria-label="Add a seat"
+                              onClick={() => updateRide(ride.id, nextSeats(ride, 1))}
+                              disabled={loading === ride.id || ride.seats >= MAX_SEATS}
                               className="w-5 h-5 rounded-full border border-neutral-300 text-neutral-500 text-xs font-bold flex items-center justify-center disabled:opacity-30 hover:border-neutral-500 cursor-pointer"
                             >+</button>
                           </div>

@@ -1,10 +1,10 @@
-const CACHE = 'ridesm-v1'
-const PRECACHE = ['/', '/login', '/terms', '/manifest.json']
+// Only public, versioned files are cached. Pages are never stored, because they can
+// contain messages and phone numbers that must not outlive a sign-out.
+const CACHE = 'ridesm-v2'
+const OFFLINE = '/offline.html'
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE).then((cache) => cache.addAll(PRECACHE))
-  )
+  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll([OFFLINE, '/manifest.json', '/icon-192.png'])))
   self.skipWaiting()
 })
 
@@ -18,20 +18,30 @@ self.addEventListener('activate', (event) => {
 })
 
 self.addEventListener('fetch', (event) => {
-  if (event.request.method !== 'GET') return
-  const url = new URL(event.request.url)
+  const { request } = event
+  if (request.method !== 'GET') return
+  const url = new URL(request.url)
   if (url.origin !== location.origin) return
-  // Network-first for API/auth, cache-first for static assets
-  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/_next/data/')) {
+
+  if (request.mode === 'navigate') {
+    event.respondWith(fetch(request).catch(() => caches.match(OFFLINE)))
     return
   }
-  event.respondWith(
-    fetch(event.request)
-      .then((response) => {
-        const clone = response.clone()
-        caches.open(CACHE).then((cache) => cache.put(event.request, clone))
-        return response
-      })
-      .catch(() => caches.match(event.request))
-  )
+
+  // Built assets have a content hash in their name, so a cached copy is never stale
+  if (url.pathname.startsWith('/_next/static/')) {
+    event.respondWith(
+      caches.match(request).then(
+        (hit) =>
+          hit ??
+          fetch(request).then((response) => {
+            if (response.ok) {
+              const copy = response.clone()
+              event.waitUntil(caches.open(CACHE).then((cache) => cache.put(request, copy)))
+            }
+            return response
+          })
+      )
+    )
+  }
 })
